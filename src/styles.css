@@ -1,0 +1,38 @@
+/* Scoped to Phone Pen's own mounts. Colors come from the host theme variables. */
+.phone-pen-panel, .phone-pen-settings {
+  display: flex; flex-direction: column; gap: 14px;
+  color: var(--foreground); font-size: 13px; line-height: 1.5;
+}
+.phone-pen-panel { padding: 14px 16px 20px; min-height: 100%; box-sizing: border-box; overflow-y: auto; }
+.phone-pen-title { margin: 0; font-size: 15px; font-weight: 600; }
+.phone-pen-subtitle { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.phone-pen-note, .phone-pen-foot { margin: 0; color: var(--muted-foreground); }
+.phone-pen-foot { font-size: 12px; }
+.phone-pen-foot:empty, .phone-pen-alert[hidden], .phone-pen-notice[hidden], .phone-pen-tray[hidden], .phone-pen-field-error[hidden], .phone-pen-actions[hidden] { display: none; }
+.phone-pen-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-pen-notice { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.phone-pen-alert {
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+  border: 1px solid var(--lh-error, var(--border)); border-radius: 8px; padding: 10px 12px;
+}
+.phone-pen-alert p { margin: 0; }
+.phone-pen-stage { display: flex; flex-direction: column; gap: 10px; }
+/* The pairing code opens inside the element, so leave it room instead of clipping it. */
+.phone-pen-stage remotedraw-capture { display: block; min-height: 300px; }
+.phone-pen-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; border: 1px dashed var(--border); border-radius: 8px; padding: 12px 14px; }
+.phone-pen-empty p, .phone-pen-empty ol { margin: 0; }
+.phone-pen-empty ol { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; list-style: decimal; }
+.phone-pen-empty li { display: list-item; }
+.phone-pen-tray { border-top: 1px solid var(--border); padding-top: 12px; }
+.phone-pen-drawings { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-pen-drawing { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.phone-pen-drawing img { display: block; width: 96px; height: 72px; object-fit: contain; background: #fff; border-radius: 4px; }
+.phone-pen-settings { max-width: 42rem; gap: 22px; }
+.phone-pen-settings-section { display: flex; flex-direction: column; gap: 8px; }
+.phone-pen-key-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.phone-pen-key-input {
+  flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 10px; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit;
+}
+.phone-pen-key-input:focus-visible { outline: 2px solid var(--ring, var(--foreground)); outline-offset: 1px; }
+.phone-pen-field-error { margin: 0; color: var(--lh-error, var(--foreground)); }
