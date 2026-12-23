@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { PluginAction, PluginActionContext, PluginFrontendContext } from "learnharness-plugin-api";
+import fs from "node:fs";
+import { surfaceLabel } from "../src/config.ts";
 import { activate } from "../src/main.ts";
 
 /** A recording stand-in for the host: what does activation register, and does cleanup take it all back? */
@@ -47,4 +49,13 @@ it("opens the panel on the exact session the button was pressed in, and nowhere 
   void action.run({ placement: "top-bar", surface: "session", sessionId: "chat_a", kind: "practice", surfaceTarget: target, view: {} } as unknown as PluginActionContext);
   assert.equal(h.opened.length, 1); assert.equal(h.opened[0], target);
   dispose();
+});
+
+it("labels a phone session with the release and random bytes only", () => {
+  const read = (name: string) => JSON.parse(fs.readFileSync(new URL(`../${name}`, import.meta.url), "utf8")) as { version: string };
+  const { version } = read("manifest.json");
+  assert.equal(read("package.json").version, version); assert.equal(read("package-lock.json").version, version);
+  const label = surfaceLabel(version, Uint8Array.from({ length: 16 }, (_, index) => index * 17));
+  assert.equal(label, `lh-${version.split(".").join("-")}-00112233445566778899aabbccddeeff`);
+  assert.match(label, /^[A-Za-z0-9_-]{1,80}$/, "accepted by the plugin's backend");
 });

@@ -1,5 +1,6 @@
 import type { PluginFrontendContext, PluginSidePanelContext } from "learnharness-plugin-api";
 import type { RemoteDrawCaptureElement } from "@remotedraw/elements";
+import { createKeyLink } from "./account-link.ts";
 import type { SessionResult } from "./backend.ts";
 import { dollars, type PublicState } from "./config.ts";
 import { describeProblem, type Problem } from "./messages.ts";
@@ -138,17 +139,14 @@ export function mountPanel(container: HTMLElement, context: PluginSidePanelConte
     else if (next === "no-key") {
       clearProblem();
       const empty = node("div", "phone-pen-empty");
-      empty.append(node("h3", "phone-pen-subtitle", "Add your RemoteDraw API key first"));
-      empty.append(node("p", undefined, "Phone Pen turns your phone into a pen for this session. Your strokes are sent through RemoteDraw, a hosted service, so it needs an API key from your own RemoteDraw account."));
-      const steps = node("ol");
-      for (const step of [
-        "Create an account at remotedraw.com. The free tier gives 10 sessions a month and needs no card.",
-        "Create an API key in your RemoteDraw account. It starts with rd_sk_.",
-        "Paste the key in the Phone Pen settings. It is stored on this computer and is only sent to RemoteDraw.",
-      ]) steps.append(node("li", undefined, step));
-      const slot = node("span");
-      empty.append(steps, slot); stage.append(empty);
-      ctx.ui.mountButton(slot, { label: "Open Phone Pen settings", onClick: () => ctx.app.openSettings() }, scoped);
+      empty.append(node("h3", "phone-pen-subtitle", "Set up Phone Pen once"));
+      empty.append(node("p", undefined, "Phone Pen uses your own free RemoteDraw account: 10 sessions a month, up to 30 minutes each, no card needed. Your strokes travel through RemoteDraw's hosted service."));
+      const steps = node("ol"), create = node("li"), paste = node("li");
+      create.append(createKeyLink(), " opens in your browser. Sign up, create a key there (any name will do) and copy it. RemoteDraw shows it only once.");
+      const settings = node("button", "phone-pen-link", "Phone Pen settings"); settings.type = "button";
+      settings.addEventListener("click", () => ctx.app.openSettings(), scoped);
+      paste.append("Paste the key in ", settings, ". It is saved on the computer that runs LearnHarness and only sent to RemoteDraw.");
+      steps.append(create, paste); empty.append(steps); stage.append(empty);
     } else if (next === "load-failed") {
       stage.append(node("p", "phone-pen-note", "The drawing component could not be loaded."));
       const slot = node("span"); stage.append(slot);

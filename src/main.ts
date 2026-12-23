@@ -1,5 +1,5 @@
 import type { PluginAction, PluginFrontendContext } from "learnharness-plugin-api";
-import { parsePublicState, type PublicState } from "./config.ts";
+import { parsePublicState, surfaceLabel, type PublicState } from "./config.ts";
 import { mountPanel, type PanelHost } from "./panel.ts";
 import { PendingDrawings } from "./pending.ts";
 import { mountSettings } from "./settings-view.ts";
@@ -35,8 +35,7 @@ export function activate(ctx: PluginFrontendContext): () => void {
       let surface = surfaces.get(sessionId);
       if (!surface) {
         // Not crypto.randomUUID: that is missing when LearnHarness is opened over plain http on a LAN address.
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        surface = `lh-${[...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("")}`;
+        surface = surfaceLabel(ctx.manifest.version, crypto.getRandomValues(new Uint8Array(16)));
         surfaces.set(sessionId, surface);
       }
       return surface;

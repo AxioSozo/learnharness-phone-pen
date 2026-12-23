@@ -1,6 +1,6 @@
 {
   "name": "learnharness-remotedraw-phone-pen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "LearnHarness community plugin: draw an answer on your phone instead of the trackpad (uses the hosted RemoteDraw service).",
   "private": true,
   "type": "module",

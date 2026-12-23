@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import type { PluginFrontendContext, PluginSidePanelContext } from "learnharness-plugin-api";
+import { registerHooks } from "node:module";
 import type { PublicState } from "../src/config.ts";
+import { activate } from "../src/main.ts";
 import { mountPanel, type PanelHost } from "../src/panel.ts";
 import { PendingDrawings } from "../src/pending.ts";
+import { mountSettings } from "../src/settings-view.ts";
+
+// The RemoteDraw components exist only in the built package; here an empty module stands in for them.
+registerHooks({ resolve: (specifier, context, next) => specifier.endsWith("/assets/remotedraw/index.js")
+  ? { url: "data:text/javascript,export const defineRemoteDrawElements = () => {};", shortCircuit: true } : next(specifier, context) });
 
 /** The panel's behaviour around one phone session, without a browser: a small
  * stand-in document, a stand-in `<remotedraw-capture>` that records the calls
@@ -18,7 +25,13 @@ class FakeNode extends EventTarget {
   constructor(readonly tagName: string) { super(); }
   get textContent(): string { return this.#text + this.children.map(child => child.textContent).join(" "); }
   set textContent(value: string) { this.replaceChildren(); this.#text = value; }
-  append(...nodes: FakeNode[]): void { for (const child of nodes) { child.remove(); child.parent = this; this.children.push(child); } }
+  append(...nodes: (FakeNode | string)[]): void {
+    for (const item of nodes) {
+      const child = typeof item === "string" ? new FakeNode("#text") : item;
+      if (typeof item === "string") child.textContent = item;
+      child.remove(); child.parent = this; this.children.push(child);
+    }
+  }
   replaceChildren(...nodes: FakeNode[]): void { for (const child of this.children) child.parent = undefined; this.children = []; this.#text = ""; this.append(...nodes); }
   remove(): void { if (!this.parent) return; this.parent.children = this.parent.children.filter(child => child !== this); this.parent = undefined; }
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
@@ -29,6 +42,9 @@ class FakeNode extends EventTarget {
     return undefined;
   }
 }
+
+/** Every node below `root` that a learner would see as text, a link or a button. */
+const below = (root: FakeNode): FakeNode[] => root.children.flatMap(child => [child, ...below(child)]);
 
 /** What the panel may call on the capture element, and what it reads from it. */
 class FakeCapture extends FakeNode {
@@ -90,6 +106,70 @@ async function openPanel(answer: (payload: { action: string }) => unknown = () =
   };
   return { element: capture, pending, calls, alert: part("phone-pen-alert"), notice: part("phone-pen-notice"), visible, press, dispose: () => { dispose(); controller.abort(); } };
 }
+
+// --- 0. Before a key is saved: one link and one place to paste ------------------------------------
+
+/** The link a new learner follows: RemoteDraw's sign-up, continuing to its API keys page. */
+function assertKeyLink(root: FakeNode) {
+  const links = below(root).filter(node => node.tagName === "a") as (FakeNode & { href?: string; target?: string; rel?: string })[];
+  assert.equal(links.length, 1, "exactly one link");
+  const [link] = links, url = new URL(link!.href!);
+  assert.equal(link!.textContent, "Create account and key");
+  assert.equal(url.origin + url.pathname, "https://remotedraw.com/sign-up");
+  assert.deepEqual([...url.searchParams], [["redirect_url", "/api/keys"]], "no source tag, no identifier");
+  assert.equal(link!.target, "_blank"); assert.equal(link!.rel, "noopener noreferrer");
+}
+
+it("without a key the panel links to sign-up and to the settings, and starts nothing", async () => {
+  const controller = new AbortController(), calls: unknown[] = []; let settings = 0, loaded = 0;
+  const ctx = { call: async (name: string) => { calls.push(name); }, ui: { mountButton() {} }, app: { openSettings() { settings++; } } } as unknown as PluginFrontendContext;
+  const host: PanelHost = { ctx, pending: new PendingDrawings(), readState: async () => ({ ...STATE, hasKey: false }), onState: () => () => {}, loadElements: async () => { loaded++; }, surfaceFor: () => "lh-test", seen() {} };
+  const dispose = mountPanel(body as unknown as HTMLElement, { surface: "session", sessionId: "chat_a", signal: controller.signal } as unknown as PluginSidePanelContext, host);
+  await tick(); await tick();
+  const empty = body.children[0]!.find("phone-pen-empty"); assert.ok(empty);
+  assertKeyLink(empty);
+  assert.match(empty.textContent, /free RemoteDraw account: 10 sessions a month, up to 30 minutes each, no card needed/);
+  assert.match(empty.textContent, /RemoteDraw's hosted service/);
+  assert.match(empty.textContent, /Sign up, create a key there \(any name will do\) and copy it\. RemoteDraw shows it only once\./);
+  const button = below(empty).find(node => node.tagName === "button"); assert.ok(button);
+  assert.equal(button.textContent, "Phone Pen settings");
+  button.dispatchEvent(new Event("click")); assert.equal(settings, 1);
+  assert.equal(capture, undefined); assert.equal(loaded, 0, "the RemoteDraw components are not loaded yet"); assert.deepEqual(calls, []);
+  dispose(); controller.abort();
+  button.dispatchEvent(new Event("click")); assert.equal(settings, 1, "nothing happens after the panel is closed");
+});
+
+it("the settings page has the same link next to the key field", async () => {
+  const controller = new AbortController(), handle = { update() {}, dispose() {} };
+  const ctx = { ui: { mountButton: () => handle, mountSettingsRows: () => handle } } as unknown as PluginFrontendContext;
+  const dispose = mountSettings(body as unknown as HTMLElement, controller.signal, { ctx, readState: async () => ({ ...STATE, hasKey: false }), onState: () => () => {}, accept() {} });
+  await tick();
+  const section = body.find("phone-pen-settings-section"); assert.ok(section); assert.ok(section.find("phone-pen-key-input"), "the first section holds the key field");
+  assertKeyLink(section);
+  assert.match(section.textContent, /on the computer that runs LearnHarness, only sent to RemoteDraw, and never shown again/);
+  dispose(); controller.abort();
+});
+
+it("labels a lesson's phone session with this release, and keeps that label when the panel is opened again", async () => {
+  type Mount = (container: HTMLElement, context: PluginSidePanelContext) => () => void;
+  let mount: Mount | undefined; const nothing = () => () => {};
+  const ctx = { manifest: { id: "remotedraw-phone-pen", version: "9.8.7" }, signal: new AbortController().signal, cleanup() {}, call: async () => STATE,
+    registerSidePanel(panel: { mount: Mount }) { mount = panel.mount; return { open() {}, dispose() {} }; },
+    registerAction: nothing, placeAction: nothing, registerSubmissionInterceptor: nothing, registerSettings: nothing, onNotification: nothing, onResync: nothing,
+    refreshActions() {}, refreshSubmissions() {}, ui: { mountButton() {} }, app: { pathname: () => "/chats/chat_a", openSettings() {} } } as unknown as PluginFrontendContext;
+  const dispose = activate(ctx);
+  const labelOf = async (sessionId: string) => {
+    const controller = new AbortController(); capture = undefined;
+    const close = mount!(body as unknown as HTMLElement, { surface: "session", sessionId, signal: controller.signal } as unknown as PluginSidePanelContext);
+    for (let turn = 0; turn < 50 && !capture; turn++) await tick();
+    const label = (capture as FakeCapture | undefined)?.attributes.get("surface"); close(); controller.abort(); return label;
+  };
+  const first = await labelOf("chat_a");
+  assert.match(first ?? "", /^lh-9-8-7-[0-9a-f]{32}$/);
+  assert.equal(await labelOf("chat_a"), first, "same lesson, same label: the open session is found again");
+  assert.notEqual(await labelOf("chat_b"), first);
+  dispose();
+});
 
 // --- 1. Insert starts the next drawing on an empty board -----------------------------------------
 

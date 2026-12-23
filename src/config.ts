@@ -55,4 +55,9 @@ export function parsePublicState(value: unknown): PublicState {
     devApiBaseUrl: input.devApiBaseUrl as string | null };
 }
 
+/** The label RemoteDraw sees for one LearnHarness window and session: `lh-`, Phone Pen's version, then random bytes.
+ * The version tells releases apart; nothing in it names the learner or the lesson. */
+export const surfaceLabel = (version: string, random: Uint8Array): string =>
+  `lh-${version.replaceAll(".", "-")}-${[...random].map(byte => byte.toString(16).padStart(2, "0")).join("")}`;
+
 export const dollars = (minor: number): string => `$${(minor / 100).toFixed(2)}`;

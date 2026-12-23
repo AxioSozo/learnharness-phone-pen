@@ -1,4 +1,5 @@
 import type { PluginFrontendContext, PluginSettingsSchema } from "learnharness-plugin-api";
+import { createKeyLink } from "./account-link.ts";
 import { MAX_CAP_MINOR, MIN_CAP_MINOR, SUGGESTED_CAP_MINOR, apiKeyError, capError, dollars, parsePublicState, type PublicState } from "./config.ts";
 
 export interface SettingsHost {
@@ -29,8 +30,9 @@ export function mountSettings(container: HTMLElement, signal: AbortSignal, host:
   const keySection = node("section", "phone-pen-settings-section");
   keySection.append(node("h3", "phone-pen-subtitle", "RemoteDraw API key"));
   const keyStatus = node("p", "phone-pen-note");
-  const keyHelp = node("p", "phone-pen-note",
-    "Phone Pen uses your own RemoteDraw account. Create an account at remotedraw.com (the free tier has 10 sessions a month and needs no card), create an API key there, and paste it here. The key starts with rd_sk_. It is saved on this computer in the plugin's credentials.json and is only sent to RemoteDraw; it is never shown again.");
+  const keyHelp = node("p", "phone-pen-note");
+  keyHelp.append("Phone Pen uses your own RemoteDraw account; a free one gives 10 sessions a month and needs no card. ", createKeyLink(),
+    " opens in your browser. Paste the key here; it starts with rd_sk_. It is saved in the plugin's credentials.json on the computer that runs LearnHarness, only sent to RemoteDraw, and never shown again.");
   const keyRow = node("div", "phone-pen-key-row");
   const keyInput = node("input", "phone-pen-key-input");
   keyInput.type = "password"; keyInput.autocomplete = "off"; keyInput.spellcheck = false;
@@ -102,7 +104,7 @@ export function mountSettings(container: HTMLElement, signal: AbortSignal, host:
     if (next.maxCostMinor !== null) capDraftMinor = next.maxCostMinor;
     root.dataset.hasKey = String(next.hasKey);
     keyStatus.textContent = next.hasKey
-      ? "A key is saved on this computer. Paste a new key to replace it."
+      ? "A key is saved. Paste a new key to replace it."
       : "No key saved yet. Without a key, Phone Pen cannot start a phone session.";
     keyInput.placeholder = next.hasKey ? "Saved" : "rd_sk_…";
     removeButton.update({ disabled: !next.hasKey });
